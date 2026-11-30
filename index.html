@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EyeContact Pro - Smart Teleprompter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #050505;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar hide */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Mirror Modes */
+    .mirror-h {
+      transform: scaleX(-1);
+    }
+    .mirror-v {
+      transform: scaleY(-1);
+    }
+    .mirror-hv {
+      transform: scale(-1, -1);
+    }
+    /* Smooth Gradient Mask for Eye-Contact Focus */
+    .prompter-mask {
+      mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 1) 36%,
+        rgba(0, 0, 0, 0.35) 68%,
+        rgba(0, 0, 0, 0.08) 100%
+      );
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 1) 36%,
+        rgba(0, 0, 0, 0.35) 68%,
+        rgba(0, 0, 0, 0.08) 100%
+      );
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION (Always in DOM so no null error occurs) -->
+  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none transition-opacity duration-300 opacity-0">
+    <div id="toastMsg" class="bg-slate-900/95 border border-sky-500/40 text-white text-xs sm:text-sm px-4 py-2 rounded-full shadow-2xl whitespace-nowrap">
+      Ready
+    </div>
+  </div>
+
+  <!-- ==================== 1. SETUP / EDITOR VIEW ==================== -->
+  <div id="editorView" class="flex-1 flex flex-col max-w-2xl w-full mx-auto p-4 gap-4">
+    <!-- Header -->
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white leading-tight">EyeContact Pro <span class="text-xs font-normal text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-full ml-1">Camera Studio</span></h1>
+          <p class="text-xs text-slate-400">कैमरे में देखकर बोलें और वीडियो रिकॉर्ड करें</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sample Script Presets -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="loadSample('hi')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+        🇮🇳 हिंदी सैंपल स्क्रिप्ट
+      </button>
+      <button onclick="loadSample('en')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+        🇬🇧 English Sample
+      </button>
+      <button onclick="clearScript()" class="text-xs bg-red-950/50 hover:bg-red-900/60 text-red-300 px-3 py-1.5 rounded-lg border border-red-800/50 transition ml-auto">
+        Clear
+      </button>
+    </div>
+
+    <!-- Tip Box -->
+    <div class="bg-sky-950/30 border border-sky-800/40 rounded-xl p-3 flex items-start gap-2.5 text-xs text-sky-200/90 leading-relaxed">
+      <span class="text-sky-400 text-base mt-0.5">👁️</span>
+      <p>
+        <strong>परफेक्ट आई-कॉन्टैक्ट टिप:</strong> टेक्स्ट ठीक आपके फ़ोन के फ्रंट कैमरे के नीचे स्क्रॉल होगा। पढ़ते समय सिर्फ़ सबसे ऊपर वाली चमकदार लाइन देखें।
+      </p>
+    </div>
+
+    <!-- Script Textarea -->
+    <div class="flex-1 flex flex-col">
+      <label class="text-xs font-medium text-slate-400 mb-1.5">अपनी स्क्रिप्ट यहाँ लिखें या पेस्ट करें:</label>
+      <textarea
+        id="scriptInput"
+        rows="8"
+        placeholder="यहाँ अपनी स्क्रिप्ट लिखें..."
+        class="w-full flex-1 bg-slate-900/90 border border-slate-700/80 focus:border-sky-500 rounded-xl p-3.5 text-base text-white placeholder-slate-500 focus:outline-none leading-relaxed resize-none"
+      >नमस्कार दोस्तों! स्वागत है आपका हमारे चैनल पर।
+
+आज के इस वीडियो में हम जानेंगे कि बिना बार-बार नीचे देखे या अटके, सीधे कैमरे की आँखों में आँखें डालकर एक प्रोफेशनल वीडियो कैसे रिकॉर्ड करें।
+
+अक्सर जब हम मोबाइल से वीडियो बनाते हैं, तो स्क्रिप्ट पढ़ने के चक्कर में हमारी नज़र भटक जाती है।
+
+लेकिन इस स्मार्ट टेलीप्रॉम्प्टर में टेक्स्ट ठीक आपके फ्रंट कैमरे के लेंस के नीचे चलता है, जिससे देखने वालों को लगता है कि आप सीधे उनसे बात कर रहे हैं।
+
+तो चलिए, बिना किसी देरी के आज का वीडियो शुरू करते हैं!</textarea>
+    </div>
+
+    <!-- Quick Settings in Editor -->
+    <div class="grid grid-cols-2 gap-3 bg-slate-900/80 border border-slate-800 p-3 rounded-xl">
+      <div>
+        <div class="flex justify-between text-xs text-slate-400 mb-1">
+          <span>स्पीड (Speed)</span>
+          <span id="edSpeedVal" class="text-sky-400 font-semibold">1.8x</span>
+        </div>
+        <input id="edSpeed" type="range" min="0.5" max="5.0" step="0.1" value="1.8" oninput="syncSettings('ed')" class="w-full accent-sky-500" />
+      </div>
+      <div>
+        <div class="flex justify-between text-xs text-slate-400 mb-1">
+          <span>अक्षर साइज़ (Font)</span>
+          <span id="edFontVal" class="text-sky-400 font-semibold">26px</span>
+        </div>
+        <input id="edFont" type="range" min="18" max="46" step="1" value="26" oninput="syncSettings('ed')" class="w-full accent-sky-500" />
+      </div>
+    </div>
+
+    <!-- Launch Buttons -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 pb-4">
+      <button onclick="openPrompter(true)" class="w-full py-3.5 px-4 bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold rounded-xl shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition">
+        <span>📷</span> कैमरा + टेलीप्रॉम्प्टर खोलें
+      </button>
+      <button onclick="openPrompter(false)" class="w-full py-3.5 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-semibold rounded-xl border border-slate-700 flex items-center justify-center gap-2 transition">
+        <span>📜</span> सिर्फ़ टेलीप्रॉम्प्टर (बिना कैमरा)
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. TELEPROMPTER STUDIO VIEW ==================== -->
+  <div id="prompterView" class="hidden fixed inset-0 bg-black z-50 flex flex-col overflow-hidden">
+    
+    <!-- Live Camera Background -->
+    <video id="cameraVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover scale-x-[-1] opacity-85"></video>
+    
+    <!-- Camera Fallback / Permission Banner (if file:// blocks camera) -->
+    <div id="cameraStatusBanner" class="hidden absolute top-44 left-4 right-4 z-30 bg-amber-950/90 border border-amber-500/50 text-amber-200 text-xs p-3 rounded-xl text-center backdrop-blur-md">
+      <p id="cameraStatusText">कैमरा चालू नहीं हो सका। आप बिना कैमरे के भी टेलीप्रॉम्प्टर चला सकते हैं।</p>
+    </div>
+
+    <!-- TOP EYE-CONTACT READING ZONE (Right below front camera lens) -->
+    <div class="relative z-20 w-full flex flex-col items-center pt-1">
+      <!-- Lens Pointer -->
+      <div class="text-[10px] font-bold tracking-widest text-sky-400 bg-black/80 px-3 py-0.5 rounded-full border border-sky-500/40 mb-1 flex items-center gap-1.5 shadow">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse hidden" id="recDot"></span>
+        <span>▲ LOOK AT CAMERA LENS ▲</span>
+        <span id="recTimer" class="text-red-400 font-mono hidden">00:00</span>
+      </div>
+
+      <!-- Dark Glass Scroll Box -->
+      <div id="prompterBox" class="w-[92%] max-w-xl h-[36vh] sm:h-[40vh] bg-black/75 backdrop-blur-md border border-white/15 rounded-2xl relative overflow-hidden shadow-2xl">
+        <!-- Active Reading Line Highlight Bar -->
+        <div class="absolute top-3 left-2 right-2 h-11 bg-sky-500/15 border-l-4 border-sky-400 rounded-r-lg pointer-events-none z-10"></div>
+
+        <!-- Scrolling Script Container -->
+        <div id="scrollContainer" class="w-full h-full overflow-y-scroll no-scrollbar prompter-mask px-4 py-4">
+          <div id="scriptDisplay" class="text-white font-semibold leading-snug tracking-wide transition-all pb-[32vh]" style="font-size: 26px;">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNTDOWN OVERLAY -->
+    <div id="countdownOverlay" class="hidden absolute inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-center justify-center">
+      <div id="countdownNumber" class="text-7xl font-black text-sky-400 animate-bounce">3</div>
+    </div>
+
+    <!-- BOTTOM CONTROLS PANEL -->
+    <div class="mt-auto relative z-30 bg-gradient-to-t from-black via-black/95 to-transparent pt-6 pb-5 px-4">
+      <div class="max-w-xl mx-auto flex flex-col gap-3">
+        
+        <!-- Live Speed & Font Sliders -->
+        <div class="grid grid-cols-3 gap-2 bg-slate-900/85 border border-slate-800 p-2.5 rounded-xl text-xs">
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1">
+              <span>Speed</span>
+              <span id="liveSpeedVal" class="text-sky-400 font-bold">1.8</span>
+            </div>
+            <input id="liveSpeed" type="range" min="0.5" max="5.0" step="0.1" value="1.8" oninput="syncSettings('live')" class="w-full accent-sky-500" />
+          </div>
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1">
+              <span>Font</span>
+              <span id="liveFontVal" class="text-sky-400 font-bold">26</span>
+            </div>
+            <input id="liveFont" type="range" min="18" max="46" step="1" value="26" oninput="syncSettings('live')" class="w-full accent-sky-500" />
+          </div>
+          <div>
+            <div class="flex justify-between text-slate-400 mb-1">
+              <span>Width</span>
+              <span id="liveWidthVal" class="text-sky-400 font-bold">92%</span>
+            </div>
+            <input id="liveWidth" type="range" min="45" max="98" step="1" value="92" oninput="updateWidth()" class="w-full accent-sky-500" />
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="flex items-center justify-between gap-2">
+          <!-- Back to Editor -->
+          <button onclick="closePrompter()" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1">
+            <span>✏️</span> Edit
+          </button>
+
+          <!-- Camera Toggle -->
+          <button id="camToggleBtn" onclick="toggleCamera()" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 text-xs font-semibold flex items-center gap-1">
+            <span>📷</span> <span id="camBtnLabel">Cam</span>
+          </button>
+
+          <!-- Play / Pause Scroll -->
+          <button id="playPauseBtn" onclick="toggleScroll()" class="flex-1 py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 shadow-lg">
+            <span id="playIcon">▶</span> <span id="playLabel">Start</span>
+          </button>
+
+          <!-- Record Video Button -->
+          <button id="recordBtn" onclick="toggleRecording()" class="py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-lg">
+            <span id="recIcon">⏺</span> <span id="recLabel">Rec</span>
+          </button>
+
+          <!-- Reset Scroll -->
+          <button onclick="resetScroll()" title="Restart from top" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">
+            ↺
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== SAFE TOAST NOTIFICATION ====================
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastMsg');
+      if (!box || !text) return;
+      text.textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // ==================== SAMPLE SCRIPTS ====================
+    const samples = {
+      hi: `नमस्कार दोस्तों! स्वागत है आपका हमारे चैनल पर।\n\nआज के इस वीडियो में हम जानेंगे कि बिना बार-बार नीचे देखे या अटके, सीधे कैमरे की आँखों में आँखें डालकर एक प्रोफेशनल वीडियो कैसे रिकॉर्ड करें।\n\nअक्सर जब हम मोबाइल से वीडियो बनाते हैं, तो स्क्रिप्ट पढ़ने के चक्कर में हमारी नज़र भटक जाती है।\n\nलेकिन इस स्मार्ट टेलीप्रॉम्प्टर में टेक्स्ट ठीक आपके फ्रंट कैमरे के लेंस के नीचे चलता है, जिससे देखने वालों को लगता है कि आप सीधे उनसे बात कर रहे हैं।\n\nतो चलिए, बिना किसी देरी के आज का वीडियो शुरू करते हैं!`,
+      en: `Hello everyone, and welcome back to the channel!\n\nIn today's video, I'm going to show you how to maintain natural eye contact with your camera lens while reading your full script effortlessly.\n\nNotice how the text scrolls right at the top center of the screen, directly underneath your front camera.\n\nKeep your eyes focused on the highlighted top line, speak naturally, and hit record whenever you're ready!`
+    };
+
+    function loadSample(lang) {
+      document.getElementById('scriptInput').value = samples[lang];
+      showToast(lang === 'hi' ? 'हिंदी स्क्रिप्ट लोड हो गई' : 'English sample loaded');
+    }
+
+    function clearScript() {
+      document.getElementById('scriptInput').value = '';
+      document.getElementById('scriptInput').focus();
+      showToast('स्क्रिप्ट साफ़ कर दी गई');
+    }
+
+    // ==================== SETTINGS SYNC ====================
+    let scrollSpeed = 1.8;
+    let fontSize = 26;
+
+    function syncSettings(source) {
+      if (source === 'ed') {
+        scrollSpeed = parseFloat(document.getElementById('edSpeed').value);
+        fontSize = parseInt(document.getElementById('edFont').value, 10);
+        document.getElementById('liveSpeed').value = scrollSpeed;
+        document.getElementById('liveFont').value = fontSize;
+      } else {
+        scrollSpeed = parseFloat(document.getElementById('liveSpeed').value);
+        fontSize = parseInt(document.getElementById('liveFont').value, 10);
+        document.getElementById('edSpeed').value = scrollSpeed;
+        document.getElementById('edFont').value = fontSize;
+      }
+
+      document.getElementById('edSpeedVal').textContent = scrollSpeed.toFixed(1) + 'x';
+      document.getElementById('liveSpeedVal').textContent = scrollSpeed.toFixed(1);
+      document.getElementById('edFontVal').textContent = fontSize + 'px';
+      document.getElementById('liveFontVal').textContent = fontSize;
+
+      const display = document.getElementById('scriptDisplay');
+      if (display) display.style.fontSize = fontSize + 'px';
+    }
+
+    function updateWidth() {
+      const w = document.getElementById('liveWidth').value;
+      document.getElementById('liveWidthVal').textContent = w + '%';
+      document.getElementById('prompterBox').style.width = w + '%';
+    }
+
+    // ==================== VIEW NAVIGATION ====================
+    function openPrompter(enableCam) {
+      const rawText = document.getElementById('scriptInput').value.trim();
+      if (!rawText) {
+        showToast('कृपया पहले अपनी स्क्रिप्ट लिखें!');
+        return;
+      }
+
+      // Format paragraphs cleanly
+      const display = document.getElementById('scriptDisplay');
+      display.innerHTML = rawText
+        .split('\n')
+        .map(line => line.trim() === '' ? '<div class="h-5"></div>' : `<p class="mb-3">${escapeHtml(line)}</p>`)
+        .join('');
+
+      document.getElementById('editorView').classList.add('hidden');
+      document.getElementById('prompterView').classList.remove('hidden');
+      resetScroll();
+
+      if (enableCam) {
+        startCamera();
+      } else {
+        stopCamera();
+      }
+    }
+
+    function closePrompter() {
+      stopScroll();
+      if (isRecording) stopRecording();
+      stopCamera();
+      document.getElementById('prompterView').classList.add('hidden');
+      document.getElementById('editorView').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // ==================== AUTO SCROLL ENGINE ====================
+    let isScrolling = false;
+    let scrollAnimId = null;
+    let exactScrollTop = 0;
+
+    function toggleScroll() {
+      if (isScrolling) {
+        stopScroll();
+      } else {
+        runCountdown(() => startScroll());
+      }
+    }
+
+    function startScroll() {
+      const container = document.getElementById('scrollContainer');
+      exactScrollTop = container.scrollTop;
+      isScrolling = true;
+      document.getElementById('playIcon').textContent = '⏸';
+      document.getElementById('playLabel').textContent = 'Pause';
+
+      function step() {
+        if (!isScrolling) return;
+        exactScrollTop += scrollSpeed * 0.45;
+        container.scrollTop = exactScrollTop;
+
+        if (container.scrollTop + container.clientHeight >= container.scrollHeight - 2) {
+          stopScroll();
+          showToast('स्क्रिप्ट पूरी हो गई');
+          return;
+        }
+        scrollAnimId = requestAnimationFrame(step);
+      }
+      scrollAnimId = requestAnimationFrame(step);
+    }
+
+    function stopScroll() {
+      isScrolling = false;
+      if (scrollAnimId) cancelAnimationFrame(scrollAnimId);
+      document.getElementById('playIcon').textContent = '▶';
+      document.getElementById('playLabel').textContent = 'Start';
+    }
+
+    function resetScroll() {
+      stopScroll();
+      const container = document.getElementById('scrollContainer');
+      container.scrollTop = 0;
+      exactScrollTop = 0;
+    }
+
+    function runCountdown(callback) {
+      const overlay = document.getElementById('countdownOverlay');
+      const numEl = document.getElementById('countdownNumber');
+      let count = 3;
+      numEl.textContent = count;
+      overlay.classList.remove('hidden');
+
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          numEl.textContent = count;
+        } else {
+          clearInterval(timer);
+          overlay.classList.add('hidden');
+          callback();
+        }
+      }, 800);
+    }
+
+    // ==================== CAMERA & VIDEO RECORDING ====================
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let recInterval = null;
+    let recSeconds = 0;
+
+    async function startCamera() {
+      const video = document.getElementById('cameraVideo');
+      const banner = document.getElementById('cameraStatusBanner');
+      const bannerText = document.getElementById('cameraStatusText');
+      banner.classList.add('hidden');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        bannerText.textContent = 'इस मोड (file://) में ब्राउज़र कैमरा ब्लॉक कर रहा है। बिना कैमरे के टेलीप्रॉम्प्टर चलाएं या Chrome में खोलें।';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: true
+        });
+        video.srcObject = mediaStream;
+        video.classList.remove('hidden');
+        document.getElementById('camBtnLabel').textContent = 'Cam ON';
+        showToast('कैमरा चालू हो गया');
+      } catch (err) {
+        video.classList.add('hidden');
+        document.getElementById('camBtnLabel').textContent = 'Cam OFF';
+        bannerText.textContent = 'कैमरा परमिशन नहीं मिली (TrebEdit file:// मोड में कैमरा ब्लॉक रहता है)। आप बिना कैमरे के स्क्रिप्ट पढ़ सकते हैं।';
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function stopCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+      document.getElementById('camBtnLabel').textContent = 'Cam OFF';
+    }
+
+    function toggleCamera() {
+      if (mediaStream) {
+        stopCamera();
+        showToast('कैमरा बंद किया गया');
+      } else {
+        startCamera();
+      }
+    }
+
+    async function toggleRecording() {
+      if (isRecording) {
+        stopRecording();
+        return;
+      }
+
+      if (!mediaStream) {
+        await startCamera();
+        if (!mediaStream) {
+          showToast('रिकॉर्डिंग के लिए कैमरा परमिशन ज़रूरी है');
+          return;
+        }
+      }
+
+      runCountdown(() => {
+        beginMediaRecording();
+        if (!isScrolling) startScroll();
+      });
+    }
+
+    function beginMediaRecording() {
+      recordedChunks = [];
+      try {
+        mediaRecorder = new MediaRecorder(mediaStream);
+      } catch (e) {
+        showToast('इस ब्राउज़र में वीडियो रिकॉर्डिंग सपोर्ट नहीं है');
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `EyeContact_Video_${Date.now()}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('वीडियो सेव हो गया!');
+      };
+
+      mediaRecorder.start();
+      isRecording = true;
+      recSeconds = 0;
+      document.getElementById('recIcon').textContent = '⏹';
+      document.getElementById('recLabel').textContent = 'Stop';
+      document.getElementById('recDot').classList.remove('hidden');
+      document.getElementById('recTimer').classList.remove('hidden');
+      document.getElementById('recTimer').textContent = '00:00';
+
+      recInterval = setInterval(() => {
+        recSeconds++;
+        const mins = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+        const secs = String(recSeconds % 60).padStart(2, '0');
+        document.getElementById('recTimer').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && isRecording) {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+      clearInterval(recInterval);
+      stopScroll();
+      document.getElementById('recIcon').textContent = '⏺';
+      document.getElementById('recLabel').textContent = 'Rec';
+      document.getElementById('recDot').classList.add('hidden');
+      document.getElementById('recTimer').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
